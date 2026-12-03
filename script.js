@@ -10,8 +10,8 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 let view='grid';
 const listHead=document.querySelector('.list-head');
-const shotA=u=>'https://image.thum.io/get/width/1200/crop/900/noanimate/'+u;
-const shotB=u=>'https://s.wordpress.com/mshots/v1/'+encodeURIComponent(u)+'?w=800';
+const shotA=u=>'https://image.thum.io/get/width/720/crop/540/noanimate/'+u;
+const shotB=u=>'https://s.wordpress.com/mshots/v1/'+encodeURIComponent(u)+'?w=720';
 window.shotLoaded=img=>{
   if(img.naturalWidth===400&&img.naturalHeight===300)return shotFail(img); /* mshots "generating" placeholder */
   img.closest('.shot').classList.add('loaded');
@@ -30,7 +30,7 @@ function card(p,n){
       <div class="bar"><i></i><i></i><i></i><span class="url mono">${host}</span></div>
       <div class="shot">
         <div class="shot-art" aria-hidden="true"><span class="mono">${num}</span><strong>${esc(p[0])}</strong></div>
-        <img loading="lazy" alt="Screenshot of ${esc(p[0])}" data-url="${p[2]}" src="${shotA(p[2])}" onload="shotLoaded(this)" onerror="shotFail(this)">
+        <img ${n<3?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async" alt="Screenshot of ${esc(p[0])}" data-url="${p[2]}" src="${shotA(p[2])}" onload="shotLoaded(this)" onerror="shotFail(this)">
         <div class="shot-glare" aria-hidden="true"></div>
         <span class="visit mono">Visit site ↗</span>
       </div>
@@ -287,12 +287,12 @@ const cursor=document.querySelector('.cursor');
 if(fine&&cursor&&!reduce){
   document.documentElement.classList.add('has-cursor');
   const dot=cursor.querySelector('.c-dot'),ring=cursor.querySelector('.c-ring'),label=cursor.querySelector('.c-label');
-  let rx=mouse.x,ry=mouse.y;
-  (function loop(){rx=lerp(rx,mouse.x,.18);ry=lerp(ry,mouse.y,.18);
-    dot.style.transform=`translate(${mouse.x}px,${mouse.y}px)`;ring.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(loop)})();
+  let rx=mouse.x,ry=mouse.y,dx=mouse.x,dy=mouse.y;
+  (function loop(){rx=lerp(rx,mouse.x,.14);ry=lerp(ry,mouse.y,.14);dx=lerp(dx,mouse.x,.6);dy=lerp(dy,mouse.y,.6);
+    dot.style.transform=`translate(${dx}px,${dy}px)`;ring.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(loop)})();
   document.addEventListener('pointerover',e=>{
     const v=e.target.closest('.project,.card'),l=e.target.closest('a,button'),t=e.target.closest('input');
-    cursor.classList.toggle('view',!!v);cursor.classList.toggle('hover',!v&&!!l);cursor.classList.toggle('text',!!t);
+    cursor.classList.toggle('view',!!v);cursor.classList.toggle('on-light',!!e.target.closest('.contact'));cursor.classList.toggle('hover',!v&&!!l);cursor.classList.toggle('text',!!t);
     label.textContent=v?'Visit':'';
   });
   document.addEventListener('pointerleave',()=>cursor.style.opacity=0);
@@ -363,4 +363,131 @@ let lastY=scrollY,vel=0,mPos=0,mDir=1;
     if(ghost)ghost.style.transform=`translateX(${-k*30}%)`;
   }
   requestAnimationFrame(loop);
+})();
+
+
+/* =====================================================
+   SCREENSHOT PRELOADER — warms every project image in the
+   background so filters, "show more" and the list preview are instant
+   ===================================================== */
+(function warm(){
+  const start=()=>{
+    const queue=PROJECTS.map(p=>p[2]);let active=0;
+    const next=()=>{
+      while(active<4&&queue.length){
+        const u=queue.shift(),img=new Image();active++;
+        img.decoding='async';
+        img.onload=img.onerror=()=>{active--;next()};
+        img.src=shotA(u);
+      }
+    };
+    next();
+  };
+  addEventListener('load',()=>('requestIdleCallback' in window?requestIdleCallback(start,{timeout:2500}):setTimeout(start,1200)));
+})();
+
+/* =====================================================
+   SMOOTH SCROLL (Lenis)
+   ===================================================== */
+let lenis=null;
+if(window.Lenis&&!reduce){
+  lenis=new Lenis({duration:1.25,easing:t=>Math.min(1,1.001-Math.pow(2,-10*t)),smoothWheel:true,wheelMultiplier:.95,touchMultiplier:1.4});
+  (function raf(t){lenis.raf(t);requestAnimationFrame(raf)})(performance.now());
+  if(document.body.classList.contains('is-loading'))lenis.stop();
+  const wait=setInterval(()=>{if(!document.body.classList.contains('is-loading')){lenis.start();clearInterval(wait)}},100);
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');if(!a)return;
+  const id=a.getAttribute('href'),el=id==='#'?document.body:document.querySelector(id);if(!el)return;
+  e.preventDefault();
+  if(lenis)lenis.scrollTo(id==='#'?0:el,{offset:-80,duration:1.6});
+  else (id==='#'?scrollTo({top:0,behavior:'smooth'}):el.scrollIntoView({behavior:'smooth'}));
+});
+
+/* =====================================================
+   BOOKING CALENDAR
+   ===================================================== */
+(function booking(){
+  const gridEl=document.querySelector('#cal-grid');if(!gridEl)return;
+  const monthEl=document.querySelector('#cal-month'),prev=document.querySelector('#cal-prev'),next=document.querySelector('#cal-next');
+  const dayEl=document.querySelector('#slot-day'),subEl=document.querySelector('#slot-sub'),listEl=document.querySelector('#slot-list');
+  const form=document.querySelector('#book-form'),nameIn=document.querySelector('#bf-name'),topicIn=document.querySelector('#bf-topic');
+  const TIMES=['10:00','11:30','13:00','15:00','16:30','18:00','19:30','21:00'];
+  const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const today=new Date();today.setHours(0,0,0,0);
+  const first=new Date(today.getFullYear(),today.getMonth(),1);
+  let view=new Date(first),sel=null,picked=null;
+
+  /* deterministic "already booked" pattern per date: 1–2 free slots, the rest booked */
+  const rand=seed=>{let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return()=>{h^=h<<13;h^=h>>>17;h^=h<<5;return((h>>>0)%10000)/10000}};
+  const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  function slotsFor(d){
+    const r=rand('ht'+key(d)),dow=d.getDay();
+    const pool=new Set();const want=dow===6?3:4;while(pool.size<want)pool.add(Math.floor(r()*TIMES.length));
+    const times=[...pool].sort((a,b)=>a-b).map(i=>TIMES[i]);  /* 4 slots a day (3 on Saturday) */
+    const free=r()<.45?1:2;
+    const idx=new Set();while(idx.size<free)idx.add(Math.floor(r()*times.length));
+    let list=times.map((t,i)=>({t,free:idx.has(i)}));
+    if(+d===+today){const now=new Date(),h=now.getHours()+now.getMinutes()/60+1;list=list.map(s=>{const[hh,mm]=s.t.split(':').map(Number);return hh+mm/60<h?{...s,free:false}:s});}
+    return list;
+  }
+  const isOff=d=>d.getDay()===0;
+  const maxDate=new Date(today);maxDate.setDate(maxDate.getDate()+45);
+
+  function drawMonth(){
+    monthEl.textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
+    prev.disabled=view<=first;
+    next.disabled=new Date(view.getFullYear(),view.getMonth()+1,1)>maxDate;
+    const lead=(new Date(view.getFullYear(),view.getMonth(),1).getDay()+6)%7;
+    const n=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+    let html='';for(let i=0;i<lead;i++)html+='<span class="day blank"></span>';
+    for(let d=1;d<=n;d++){
+      const date=new Date(view.getFullYear(),view.getMonth(),d),past=date<today||date>maxDate,off=isOff(date);
+      let cls='day',dots='',label=d+' '+MONTHS[view.getMonth()];
+      if(past){cls+=' past';label+=', unavailable'}
+      else if(off){cls+=' off';label+=', closed'}
+      else{
+        const f=slotsFor(date).filter(s=>s.free).length;
+        if(f===0){cls+=' past';label+=', fully booked'}
+        else{cls+=' avail'+(f===1?' low':'');dots='<span class="dots">'+'<i></i>'.repeat(f)+'</span>';label+=`, ${f} slot${f>1?'s':''} left`}
+      }
+      if(+date===+today)cls+=' today';
+      if(sel&&+date===+sel)cls+=' sel';
+      html+=`<button type="button" class="${cls}" style="--i:${d}" data-d="${d}" aria-label="${label}" ${cls.includes('avail')?'':'disabled'}>${d}${dots}</button>`;
+    }
+    gridEl.innerHTML=html;
+  }
+  function drawSlots(){
+    if(!sel){listEl.innerHTML='';form.hidden=true;return}
+    dayEl.textContent=DAYS[sel.getDay()]+', '+sel.getDate()+' '+MONTHS[sel.getMonth()];
+    const list=slotsFor(sel),f=list.filter(s=>s.free).length;
+    subEl.textContent=(f===1?'Only 1 slot left':`${f} slots left`)+` on this day. ${list.length-f} already booked.`;
+    listEl.innerHTML=list.map((s,i)=>`<button type="button" class="slot ${s.free?'free':'booked'}${picked===s.t?' picked':''}" style="--i:${i}" data-t="${s.t}" ${s.free?'':'disabled'} role="option" aria-selected="${picked===s.t}"><span>${s.t}</span><small>${s.free?'Open':'Booked'}</small></button>`).join('');
+    form.hidden=!picked;
+  }
+  gridEl.addEventListener('click',e=>{
+    const b=e.target.closest('.day.avail');if(!b)return;
+    sel=new Date(view.getFullYear(),view.getMonth(),+b.dataset.d);picked=null;
+    gridEl.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+    drawSlots();
+    if(innerWidth<1024){const t=document.querySelector('.slots');lenis?lenis.scrollTo(t,{offset:-90}):t.scrollIntoView({behavior:'smooth'})}
+  });
+  listEl.addEventListener('click',e=>{
+    const b=e.target.closest('.slot.free');if(!b)return;
+    picked=b.dataset.t;
+    listEl.querySelectorAll('.slot').forEach(x=>{const on=x===b;x.classList.toggle('picked',on);x.setAttribute('aria-selected',on)});
+    const was=form.hidden;form.hidden=false;if(was)nameIn.focus({preventScroll:true});
+  });
+  form.addEventListener('submit',e=>{
+    e.preventDefault();if(!sel||!picked)return;
+    const msg=`Hi Hassan, I'd like to book a call.\n\nName: ${nameIn.value.trim()}\nDate: ${DAYS[sel.getDay()]}, ${sel.getDate()} ${MONTHS[sel.getMonth()]} ${sel.getFullYear()}\nTime: ${picked} PKT`+(topicIn.value.trim()?`\nAbout: ${topicIn.value.trim()}`:'');
+    window.open('https://wa.me/923446567557?text='+encodeURIComponent(msg),'_blank','noopener');
+  });
+  prev.addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);drawMonth()});
+  next.addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);drawMonth()});
+
+  /* pre-select the first open day so the panel is never empty */
+  for(let i=0;i<14;i++){const d=new Date(today);d.setDate(d.getDate()+i);if(!isOff(d)&&slotsFor(d).some(s=>s.free)){sel=d;if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);break}}
+  drawMonth();drawSlots();
 })();
