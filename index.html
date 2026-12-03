@@ -33,9 +33,9 @@
   <a class="brand" href="#" aria-label="Hassan Toor, home"><svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect class="logo-bg" width="48" height="48" rx="13"/><g class="logo-lines" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 14v20"/><path pathLength="1" d="M14 24h17"/><path pathLength="1" d="M31 14v20"/><path pathLength="1" d="M24 14h14"/></g><circle class="logo-node" cx="38" cy="14" r="3.6"/><circle class="logo-node" cx="14" cy="34" r="3.6"/><circle class="logo-core" cx="38" cy="14" r="1.4"/><circle class="logo-core" cx="14" cy="34" r="1.4"/></svg><span class="brand-text"><span class="brand-name">Hassan Toor</span><span class="brand-sub mono">Web &amp; Systems</span></span></a>
   <nav aria-label="Main navigation">
     <a href="#services">Services</a>
+    <a href="#about">About</a>
     <a href="#work">Work</a>
-    <a href="#process">Process</a>
-    <a href="#book">Book a call</a>
+        <a href="#book">Book a call</a>
   </nav>
   <a class="pill-cta magnetic" href="#book"><span class="live"></span>Start a project</a>
 </header>
@@ -158,10 +158,41 @@
     </div>
   </section>
 
+  <!-- ABOUT -->
+  <section id="about" class="wrap section about">
+    <div class="sec-head">
+      <p class="kicker mono scramble">03 — About me</p>
+      <h2 class="split-words">A developer who<br>thinks like a <em>business.</em></h2>
+    </div>
+    <div class="about-grid">
+      <div class="about-copy">
+        <p class="about-lead">I'm Hassan Toor, a web developer from Pakistan building websites, funnels and automations for businesses in the US, Canada and the UK.</p>
+        <p>For the last 3+ years I've worked across WordPress, GoHighLevel, ClickFunnels, Kajabi and Kartra. Since 2023 I've been a web developer at WeTrackAds, handling full site builds, sales funnels, CRM automations, WooCommerce stores and Figma-to-site work.</p>
+        <p>Alongside that I'm studying business (Pearson BTEC HND), so I don't just ask what a page should look like. I ask what it needs to do for your business, then build it to do exactly that.</p>
+        <div class="about-facts">
+          <div><span class="mono">Based in</span><strong>Pakistan</strong></div>
+          <div><span class="mono">Clients in</span><strong>US · Canada · UK</strong></div>
+          <div><span class="mono">Available</span><strong>9 AM–5 PM ET</strong></div>
+        </div>
+      </div>
+      <div class="about-side">
+        <ol class="timeline">
+          <li class="spot"><span class="tl-when mono">2023 — now</span><h3>Web Developer · WeTrackAds</h3><p>Full builds, funnels, automations, WooCommerce, Figma-to-site and Lovable builds.</p></li>
+          <li class="spot"><span class="tl-when mono">Ongoing</span><h3>Freelance Web Developer</h3><p>Client websites, GoHighLevel CRM pipelines and automation workflows.</p></li>
+          <li class="spot"><span class="tl-when mono">Studying</span><h3>Pearson BTEC HND · Business</h3><p>Marketing, operations and strategy, applied to every build.</p></li>
+        </ol>
+        <div class="stack">
+          <p class="kicker mono">Platforms I work in</p>
+          <ul class="chips mono"><li>WordPress</li><li>Elementor</li><li>Divi</li><li>WooCommerce</li><li>GoHighLevel</li><li>ClickFunnels Classic &amp; 2.0</li><li>Kajabi</li><li>Kartra</li><li>CheckoutChamp</li><li>Lovable</li><li>Figma</li><li>GA4 &amp; GTM</li><li>Zapier</li><li>n8n</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- PROCESS -->
   <section id="process" class="wrap section">
     <div class="sec-head">
-      <p class="kicker mono scramble">03 — How I work</p>
+      <p class="kicker mono scramble">04 — How I work</p>
       <h2 class="split-words">Clear steps,<br>no <em>black box.</em></h2>
     </div>
     <div class="steps">
@@ -187,10 +218,10 @@
   <section id="book" class="wrap section">
     <div class="sec-head sec-head-row">
       <div>
-        <p class="kicker mono scramble">04 — Book a call</p>
+        <p class="kicker mono scramble">05 — Book a call</p>
         <h2 class="split-words">Grab a slot<br>before it's <em>gone.</em></h2>
       </div>
-      <p class="sec-note">A free 30-minute call to talk through your website, funnel or automation. Pick a day, choose an open time, and send the request on WhatsApp.</p>
+      <p class="sec-note">A free 30-minute call to talk through your website, funnel or automation. Pick a day and an open time (shown in your own time zone), then confirm it through my Google Calendar.</p>
     </div>
 
     <div class="booker">
@@ -198,7 +229,7 @@
         <div class="cal-head">
           <div>
             <strong id="cal-month" class="cal-month">Month</strong>
-            <span class="cal-tz mono">Times in PKT (GMT+5)</span>
+            <span id="cal-tz" class="cal-tz mono">Times shown in your time zone</span>
           </div>
           <div class="cal-nav">
             <button id="cal-prev" aria-label="Previous month">←</button>
@@ -207,19 +238,21 @@
         </div>
         <div class="cal-dow mono" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
         <div id="cal-grid" class="cal-grid" role="grid" aria-label="Available days"></div>
-        <div class="cal-legend mono"><span><i class="lg-open"></i>Open</span><span><i class="lg-low"></i>1 slot left</span><span><i class="lg-off"></i>Closed</span></div>
+        <div class="cal-legend mono"><span><i class="lg-open"></i>Open</span><span><i class="lg-low"></i>1 slot left</span><span><i class="lg-full"></i>Fully booked</span><span><i class="lg-off"></i>Closed</span></div>
       </div>
 
       <div class="slots">
         <p class="kicker mono">Available times</p>
         <h3 id="slot-day" class="slot-day">Select a day</h3>
+        <a class="live-link mono" href="#" data-gcal>See every live time on Google Calendar ↗</a>
         <p id="slot-sub" class="slot-sub">Most days fill up fast. Only 1–2 slots are usually left.</p>
         <div id="slot-list" class="slot-list" role="listbox" aria-label="Time slots"></div>
         <form id="book-form" class="book-form" hidden>
           <div class="field"><input id="bf-name" required placeholder=" " autocomplete="name"><label for="bf-name">Your name</label></div>
           <div class="field"><input id="bf-topic" placeholder=" "><label for="bf-topic">What's it about? (optional)</label></div>
-          <button class="btn btn-accent magnetic book-btn" type="submit">Request this slot <span aria-hidden="true">→</span></button>
-          <p class="book-note mono">Opens WhatsApp with your booking details filled in.</p>
+          <button class="btn btn-accent magnetic book-btn" type="submit"><svg class="gcal" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 14.5l2.5 2.5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Confirm on Google Calendar</button>
+          <button id="bf-wa" class="btn btn-ghost book-btn" type="button">Or send on WhatsApp <span aria-hidden="true">↗</span></button>
+          <p class="book-note mono">Confirms through Hassan's Google Calendar. You get an email invite with a Google Meet link.</p>
         </form>
       </div>
     </div>
@@ -247,5 +280,15 @@
   <span>Websites · Funnels · Automation</span>
   <a href="#">Back to top ↑</a>
 </footer>
+<div class="gmodal" id="gmodal" role="dialog" aria-modal="true" aria-labelledby="gm-title" hidden>
+  <div class="gm-back" data-close></div>
+  <div class="gm-panel">
+    <div class="gm-head">
+      <div><p class="kicker mono" id="gm-title">Confirm your call</p><p class="gm-pick" id="gm-pick"></p></div>
+      <div class="gm-actions"><a class="gm-open mono" href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ04WBVKMAa3v7aYJdTwsh4zcceJsP7Cp9avC-C2xuk1ikfwxsWbPfsYtvTIjCVQug8U7qw5jQaZ" target="_blank" rel="noopener">Open in new tab ↗</a><button class="gm-x" data-close aria-label="Close">✕</button></div>
+    </div>
+    <div class="gm-frame"><div class="gm-loading mono">Loading Hassan's calendar…</div><iframe id="gm-iframe" title="Book a call with Hassan Toor on Google Calendar" data-src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ04WBVKMAa3v7aYJdTwsh4zcceJsP7Cp9avC-C2xuk1ikfwxsWbPfsYtvTIjCVQug8U7qw5jQaZ?gv=true" loading="lazy"></iframe></div>
+  </div>
+</div>
 </body>
 </html>

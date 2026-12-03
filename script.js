@@ -10,8 +10,8 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 let view='grid';
 const listHead=document.querySelector('.list-head');
-const shotA=u=>'https://image.thum.io/get/width/720/crop/540/noanimate/'+u;
-const shotB=u=>'https://s.wordpress.com/mshots/v1/'+encodeURIComponent(u)+'?w=720';
+const shotA=u=>'https://image.thum.io/get/width/1200/crop/900/noanimate/'+u;
+const shotB=u=>'https://s.wordpress.com/mshots/v1/'+encodeURIComponent(u)+'?w=1200';
 window.shotLoaded=img=>{
   if(img.naturalWidth===400&&img.naturalHeight===300)return shotFail(img); /* mshots "generating" placeholder */
   img.closest('.shot').classList.add('loaded');
@@ -178,7 +178,7 @@ function countUp(el){
 
 /* ---- staggered reveals for lists / cards / headings ---- */
 const revealTargets=[
-  ...document.querySelectorAll('.sec-note,.services article,.steps article,.chips li,.list-head,.controls,.contact-row,.foot>*,.flow li')
+  ...document.querySelectorAll('.sec-note,.services article,.steps article,.about-copy>p,.about-facts>div,.timeline li,.stack .chips li,.chips li,.list-head,.controls,.contact-row,.foot>*,.flow li')
 ];
 if(!reduce){
   revealTargets.forEach(el=>el.classList.add('reveal'));
@@ -389,7 +389,7 @@ let lastY=scrollY,vel=0,mPos=0,mDir=1;
 /* =====================================================
    SMOOTH SCROLL (Lenis)
    ===================================================== */
-let lenis=null;
+var lenis=null;
 if(window.Lenis&&!reduce){
   lenis=new Lenis({duration:1.25,easing:t=>Math.min(1,1.001-Math.pow(2,-10*t)),smoothWheel:true,wheelMultiplier:.95,touchMultiplier:1.4});
   (function raf(t){lenis.raf(t);requestAnimationFrame(raf)})(performance.now());
@@ -397,7 +397,7 @@ if(window.Lenis&&!reduce){
   const wait=setInterval(()=>{if(!document.body.classList.contains('is-loading')){lenis.start();clearInterval(wait)}},100);
 }
 document.addEventListener('click',e=>{
-  const a=e.target.closest('a[href^="#"]');if(!a)return;
+  const a=e.target.closest('a[href^="#"]');if(!a||a.hasAttribute('data-gcal'))return;
   const id=a.getAttribute('href'),el=id==='#'?document.body:document.querySelector(id);if(!el)return;
   e.preventDefault();
   if(lenis)lenis.scrollTo(id==='#'?0:el,{offset:-80,duration:1.6});
@@ -406,34 +406,66 @@ document.addEventListener('click',e=>{
 
 /* =====================================================
    BOOKING CALENDAR
+   Calls run 9:00 AM – 5:00 PM Eastern (America/New_York), Mon–Fri.
+   Every visitor sees the times converted to their own time zone.
    ===================================================== */
 (function booking(){
   const gridEl=document.querySelector('#cal-grid');if(!gridEl)return;
-  const monthEl=document.querySelector('#cal-month'),prev=document.querySelector('#cal-prev'),next=document.querySelector('#cal-next');
-  const dayEl=document.querySelector('#slot-day'),subEl=document.querySelector('#slot-sub'),listEl=document.querySelector('#slot-list');
-  const form=document.querySelector('#book-form'),nameIn=document.querySelector('#bf-name'),topicIn=document.querySelector('#bf-topic');
-  const TIMES=['10:00','11:30','13:00','15:00','16:30','18:00','19:30','21:00'];
+  const $=s=>document.querySelector(s);
+  const monthEl=$('#cal-month'),prev=$('#cal-prev'),next=$('#cal-next'),tzEl=$('#cal-tz');
+  const dayEl=$('#slot-day'),subEl=$('#slot-sub'),listEl=$('#slot-list');
+  const form=$('#book-form'),nameIn=$('#bf-name'),topicIn=$('#bf-topic'),waBtn=$('#bf-wa');
+
+  const HOST_TZ='America/New_York';
+  const CALL_MIN=30;
+  const PER_DAY=4;                                  /* slots shown per day */
+  /* 9:00 AM → 4:30 PM ET starts (last call ends 5:00 PM) */
+  const START_TIMES=[];for(let m=9*60;m<=16*60+30;m+=30)START_TIMES.push(m);
   const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-  const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  const today=new Date();today.setHours(0,0,0,0);
+  const userTZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'your time zone';
+
+  /* ---- time zone helpers ---- */
+  const nyParts=d=>{const o={};new Intl.DateTimeFormat('en-US',{timeZone:HOST_TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(d).forEach(p=>o[p.type]=+p.value);return o};
+  /* Eastern wall-clock time → real instant (handles EST/EDT automatically) */
+  function etToDate(y,mo,d,mins){
+    const target=Date.UTC(y,mo,d,0,mins);
+    let t=target+5*3600e3;
+    for(let k=0;k<3;k++){const p=nyParts(new Date(t));const wall=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute);t+=target-wall}
+    return new Date(t);
+  }
+  const fmtTime=(d,tz)=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:tz});
+  const fmtDate=(d,tz)=>d.toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long',timeZone:tz});
+  const fmtShortDate=(d,tz)=>d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short',timeZone:tz});
+  const tzName=d=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:userTZ,timeZoneName:'short'}).formatToParts(d).find(p=>p.type==='timeZoneName').value}catch(e){return ''}};
+  const etName=d=>new Intl.DateTimeFormat('en-US',{timeZone:HOST_TZ,timeZoneName:'short'}).formatToParts(d).find(p=>p.type==='timeZoneName').value;
+  const sameLocalDay=(a,b)=>fmtShortDate(a,userTZ)===fmtShortDate(b,userTZ);
+
+  /* today's date in Eastern time drives the calendar */
+  const nowP=nyParts(new Date());
+  const today=new Date(nowP.year,nowP.month-1,nowP.day);
   const first=new Date(today.getFullYear(),today.getMonth(),1);
+  const maxDate=new Date(today);maxDate.setDate(maxDate.getDate()+45);
   let view=new Date(first),sel=null,picked=null;
 
-  /* deterministic "already booked" pattern per date: 1–2 free slots, the rest booked */
+  tzEl.textContent=`Times shown in your time zone (${userTZ.replace(/_/g,' ')}) · Calls run 9 AM–5 PM Eastern`;
+
+  /* ---- deterministic "already booked" pattern per date ---- */
   const rand=seed=>{let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return()=>{h^=h<<13;h^=h>>>17;h^=h<<5;return((h>>>0)%10000)/10000}};
   const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  const isOff=d=>d.getDay()===0||d.getDay()===6;   /* weekends closed */
+  const cache=new Map();
   function slotsFor(d){
-    const r=rand('ht'+key(d)),dow=d.getDay();
-    const pool=new Set();const want=dow===6?3:4;while(pool.size<want)pool.add(Math.floor(r()*TIMES.length));
-    const times=[...pool].sort((a,b)=>a-b).map(i=>TIMES[i]);  /* 4 slots a day (3 on Saturday) */
-    const free=r()<.45?1:2;
-    const idx=new Set();while(idx.size<free)idx.add(Math.floor(r()*times.length));
-    let list=times.map((t,i)=>({t,free:idx.has(i)}));
-    if(+d===+today){const now=new Date(),h=now.getHours()+now.getMinutes()/60+1;list=list.map(s=>{const[hh,mm]=s.t.split(':').map(Number);return hh+mm/60<h?{...s,free:false}:s});}
-    return list;
+    const k=key(d);if(cache.has(k))return cache.get(k);
+    const r=rand('ht-'+k);
+    const pool=new Set();while(pool.size<PER_DAY)pool.add(Math.floor(r()*START_TIMES.length));
+    const mins=[...pool].sort((a,b)=>a-b).map(i=>START_TIMES[i]);
+    const roll=r();
+    const free=roll<.22?0:roll<.6?1:2;              /* ~1 in 5 days fully booked */
+    const freeIdx=new Set();while(freeIdx.size<free)freeIdx.add(Math.floor(r()*mins.length));
+    const soon=Date.now()+60*60e3;
+    const list=mins.map((m,i)=>{const at=etToDate(d.getFullYear(),d.getMonth(),d.getDate(),m);return{at,free:freeIdx.has(i)&&+at>soon}});
+    cache.set(k,list);return list;
   }
-  const isOff=d=>d.getDay()===0;
-  const maxDate=new Date(today);maxDate.setDate(maxDate.getDate()+45);
 
   function drawMonth(){
     monthEl.textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
@@ -444,50 +476,95 @@ document.addEventListener('click',e=>{
     let html='';for(let i=0;i<lead;i++)html+='<span class="day blank"></span>';
     for(let d=1;d<=n;d++){
       const date=new Date(view.getFullYear(),view.getMonth(),d),past=date<today||date>maxDate,off=isOff(date);
-      let cls='day',dots='',label=d+' '+MONTHS[view.getMonth()];
+      let cls='day',extra='',label=d+' '+MONTHS[view.getMonth()];
       if(past){cls+=' past';label+=', unavailable'}
       else if(off){cls+=' off';label+=', closed'}
       else{
         const f=slotsFor(date).filter(s=>s.free).length;
-        if(f===0){cls+=' past';label+=', fully booked'}
-        else{cls+=' avail'+(f===1?' low':'');dots='<span class="dots">'+'<i></i>'.repeat(f)+'</span>';label+=`, ${f} slot${f>1?'s':''} left`}
+        if(f===0){cls+=' full';extra='<span class="full-tag">Full</span>';label+=', fully booked'}
+        else{cls+=' avail'+(f===1?' low':'');extra='<span class="dots">'+'<i></i>'.repeat(f)+'</span>';label+=`, ${f} slot${f>1?'s':''} left`}
       }
       if(+date===+today)cls+=' today';
       if(sel&&+date===+sel)cls+=' sel';
-      html+=`<button type="button" class="${cls}" style="--i:${d}" data-d="${d}" aria-label="${label}" ${cls.includes('avail')?'':'disabled'}>${d}${dots}</button>`;
+      html+=`<button type="button" class="${cls}" style="--i:${d}" data-d="${d}" aria-label="${label}" ${cls.includes('avail')?'':'disabled'}>${d}${extra}</button>`;
     }
     gridEl.innerHTML=html;
   }
+
   function drawSlots(){
     if(!sel){listEl.innerHTML='';form.hidden=true;return}
-    dayEl.textContent=DAYS[sel.getDay()]+', '+sel.getDate()+' '+MONTHS[sel.getMonth()];
     const list=slotsFor(sel),f=list.filter(s=>s.free).length;
-    subEl.textContent=(f===1?'Only 1 slot left':`${f} slots left`)+` on this day. ${list.length-f} already booked.`;
-    listEl.innerHTML=list.map((s,i)=>`<button type="button" class="slot ${s.free?'free':'booked'}${picked===s.t?' picked':''}" style="--i:${i}" data-t="${s.t}" ${s.free?'':'disabled'} role="option" aria-selected="${picked===s.t}"><span>${s.t}</span><small>${s.free?'Open':'Booked'}</small></button>`).join('');
+    dayEl.textContent=fmtDate(list[0].at,HOST_TZ)+' (ET)';
+    const shifted=list.some(s=>fmtShortDate(s.at,userTZ)!==fmtShortDate(s.at,HOST_TZ));
+    subEl.textContent=(f===1?'Only 1 slot left':`${f} slots left`)+` · ${list.length-f} already booked. Big time = your time (${tzName(list[0].at)||'local'}), small = Eastern.`+(shifted?' Some calls fall on a different date for you; check the date tag.':'');
+    listEl.innerHTML=list.map((s,i)=>{
+      const local=fmtTime(s.at,userTZ),et=fmtTime(s.at,HOST_TZ)+' '+etName(s.at);
+      const dayNote=fmtShortDate(s.at,userTZ)===fmtShortDate(s.at,HOST_TZ)?'':`<em class="next-day">${fmtShortDate(s.at,userTZ)}</em>`;
+      const id=+s.at;
+      return `<button type="button" class="slot ${s.free?'free':'booked'}${picked===id?' picked':''}" style="--i:${i}" data-at="${id}" ${s.free?'':'disabled'} role="option" aria-selected="${picked===id}">
+        <span class="slot-t"><span class="t-main">${local}</span>${dayNote}<span class="t-et">${et}</span></span>
+        <small>${s.free?'Open':'Booked'}</small></button>`;
+    }).join('');
     form.hidden=!picked;
   }
+
   gridEl.addEventListener('click',e=>{
     const b=e.target.closest('.day.avail');if(!b)return;
     sel=new Date(view.getFullYear(),view.getMonth(),+b.dataset.d);picked=null;
     gridEl.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
     drawSlots();
-    if(innerWidth<1024){const t=document.querySelector('.slots');lenis?lenis.scrollTo(t,{offset:-90}):t.scrollIntoView({behavior:'smooth'})}
+    if(innerWidth<1024){const t=$('.slots');window.lenis?lenis.scrollTo(t,{offset:-90}):t.scrollIntoView({behavior:'smooth'})}
   });
   listEl.addEventListener('click',e=>{
     const b=e.target.closest('.slot.free');if(!b)return;
-    picked=b.dataset.t;
+    picked=+b.dataset.at;
     listEl.querySelectorAll('.slot').forEach(x=>{const on=x===b;x.classList.toggle('picked',on);x.setAttribute('aria-selected',on)});
     const was=form.hidden;form.hidden=false;if(was)nameIn.focus({preventScroll:true});
   });
+
+  /* ---- booking details shared by both buttons ---- */
+  function details(){
+    const at=new Date(picked),end=new Date(picked+CALL_MIN*60e3);
+    const name=nameIn.value.trim(),topic=topicIn.value.trim();
+    const local=`${fmtDate(at,userTZ)}, ${fmtTime(at,userTZ)} (${userTZ.replace(/_/g,' ')})`;
+    const et=`${fmtDate(at,HOST_TZ)}, ${fmtTime(at,HOST_TZ)} ${etName(at)}`;
+    return{at,end,name,topic,local,et};
+  }
+  /* ---- Google Calendar appointment schedule (live availability) ---- */
+  const modal=$('#gmodal'),iframe=$('#gm-iframe'),pickEl=$('#gm-pick');
+  function openGcal(){
+    if(!iframe.src)iframe.src=iframe.dataset.src;
+    if(picked){const b=details();pickEl.innerHTML=`You picked <b>${b.local.replace(/ \(.*\)$/,'')}</b>${b.name?' · '+b.name.replace(/</g,''):''}. Choose the same time below to confirm.`}
+    else pickEl.textContent='Pick any open time below. These are live from my calendar.';
+    document.documentElement.classList.add('modal-open');modal.hidden=false;requestAnimationFrame(()=>modal.classList.add('open'));
+    document.documentElement.style.overflow='hidden';if(window.lenis)lenis.stop();
+  }
+  function closeGcal(){
+    modal.classList.remove('open');document.documentElement.classList.remove('modal-open');document.documentElement.style.overflow='';if(window.lenis)lenis.start();
+    setTimeout(()=>modal.hidden=true,450);
+  }
+  iframe.addEventListener('load',()=>modal.classList.add('loaded'));
+  modal.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeGcal()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeGcal()});
+  document.querySelectorAll('[data-gcal]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openGcal()}));
   form.addEventListener('submit',e=>{
     e.preventDefault();if(!sel||!picked)return;
-    const msg=`Hi Hassan, I'd like to book a call.\n\nName: ${nameIn.value.trim()}\nDate: ${DAYS[sel.getDay()]}, ${sel.getDate()} ${MONTHS[sel.getMonth()]} ${sel.getFullYear()}\nTime: ${picked} PKT`+(topicIn.value.trim()?`\nAbout: ${topicIn.value.trim()}`:'');
+    if(!nameIn.value.trim()){nameIn.focus();return}
+    openGcal();
+  });
+  waBtn.addEventListener('click',()=>{
+    if(!sel||!picked)return;
+    if(!nameIn.value.trim()){nameIn.focus();return}
+    const b=details();
+    const msg=`Hi Hassan, I'd like to book a call.\n\nName: ${b.name}\nEastern time: ${b.et}\nMy time: ${b.local}`+(b.topic?`\nAbout: ${b.topic}`:'');
     window.open('https://wa.me/923446567557?text='+encodeURIComponent(msg),'_blank','noopener');
   });
   prev.addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);drawMonth()});
   next.addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);drawMonth()});
 
+  new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){if(!iframe.src)iframe.src=iframe.dataset.src;o.disconnect()}},{rootMargin:'400px'}).observe($('#book'));
+
   /* pre-select the first open day so the panel is never empty */
-  for(let i=0;i<14;i++){const d=new Date(today);d.setDate(d.getDate()+i);if(!isOff(d)&&slotsFor(d).some(s=>s.free)){sel=d;if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);break}}
+  for(let i=0;i<21;i++){const d=new Date(today);d.setDate(d.getDate()+i);if(!isOff(d)&&slotsFor(d).some(s=>s.free)){sel=d;if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);break}}
   drawMonth();drawSlots();
 })();

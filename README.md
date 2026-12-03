@@ -25,9 +25,13 @@ For the most reliable result long-term, save your own screenshots into assets/ a
 Visitors can switch between Gallery and List view.
 
 ## Booking calendar
-The "Book a call" section shows the current and next month. Each day has 4 slots (3 on Saturday) with 1–2 open and the rest shown as booked; Sundays are closed.
-The booked pattern is generated per date, so it stays the same on every visit. Picking a slot and submitting opens WhatsApp with the date, time, name and topic filled in.
-Change the times in the TIMES list inside booking() in script.js.
+Calls run 9 AM–5 PM Eastern (America/New_York), Monday–Friday, 30 minutes each. Visitors see every time converted to their own time zone in 12-hour AM/PM, with the Eastern time underneath and a date tag when the call lands on a different day for them.
+Each day shows 4 slots with 1–2 open; about 1 in 5 weekdays is fully booked. The pattern is generated per date so it stays the same on every visit (it is display only, not synced to a real calendar).
+"Confirm on Google Calendar" opens Hassan's live Google Calendar appointment schedule (Free 30-Min Project Call) in a popup, so real bookings land in his calendar with a Meet link. The link is set on the #gm-iframe element in index.html. "See every live time" opens the same popup without picking a slot first. "Or send on WhatsApp" sends the same details by WhatsApp.
+Settings (hours, slots per day, call length) are at the top of booking() in script.js.
 
 ## Logo
 assets/logo.svg (also used as favicon.svg). The header uses an inline copy so it can animate on hover.
+
+## About
+"About me" section (bio, timeline, platforms) sits between Work and Process; edit it directly in index.html.
